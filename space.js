@@ -4,6 +4,8 @@ const ctx = canvas.getContext("2d");
 const gravitySlider = document.getElementById("gravitySlider");
 const gridToggle = document.getElementById("gridToggle");
 const clearBtn = document.getElementById("clearBtn");
+const energyText = document.getElementById("energyText");
+const energyFill = document.getElementById("energyFill");
 
 let width = 0;
 let height = 0;
@@ -25,9 +27,13 @@ const player = {
   radius: 12,
   mass: 2.5,
   thrust: 0.18,
+  boostThrust: 0.42,
   turnSpeed: 0.065,
   friction: 0.985,
   thrusting: false,
+  boosting: false,
+  energy: 100,
+  maxEnergy: 100,
 };
 
 const gravityWell = {
@@ -638,6 +644,31 @@ function resetPlayer() {
   player.vx = 0;
   player.vy = 0;
   player.angle = -Math.PI / 2;
+  player.energy = player.maxEnergy;
+}
+
+function updateEnergyHUD() {
+  const pct = Math.max(0, Math.min(100, (player.energy / player.maxEnergy) * 100));
+  energyFill.style.width = `${pct}%`;
+  energyText.textContent = `${Math.round(player.energy)} / ${player.maxEnergy}`;
+}
+
+function triggerGravityPulse() {
+  const cost = 25;
+  if (player.energy < cost) return;
+  player.energy -= cost;
+
+  const pulseRadius = 150;
+  for (const a of asteroids) {
+    const dx = a.x - player.x;
+    const dy = a.y - player.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist < pulseRadius) {
+      const push = (1 - dist / pulseRadius) * 6;
+      a.vx += (dx / dist) * push;
+      a.vy += (dy / dist) * push;
+    }
+  }
 }
 
 function updatePlayer() {
@@ -645,12 +676,23 @@ function updatePlayer() {
   const right = keys.has("ArrowRight") || keys.has("KeyD");
   const up = keys.has("ArrowUp") || keys.has("KeyW");
   const down = keys.has("ArrowDown") || keys.has("KeyS");
+  const boostKey = keys.has("Space");
 
   if (left) player.angle -= player.turnSpeed;
   if (right) player.angle += player.turnSpeed;
 
-  player.thrusting = up;
-  if (up) {
+  player.boosting = boostKey && player.energy > 1;
+  player.thrusting = up || player.boosting;
+
+  if (player.boosting) {
+    player.vx += Math.cos(player.angle) * player.boostThrust;
+    player.vy += Math.sin(player.angle) * player.boostThrust;
+    player.energy = Math.max(0, player.energy - 0.8);
+  } else {
+    player.energy = Math.min(player.maxEnergy, player.energy + 0.18);
+  }
+
+  if (up && !player.boosting) {
     player.vx += Math.cos(player.angle) * player.thrust;
     player.vy += Math.sin(player.angle) * player.thrust;
   }
@@ -658,6 +700,8 @@ function updatePlayer() {
     player.vx -= Math.cos(player.angle) * (player.thrust * 0.6);
     player.vy -= Math.sin(player.angle) * (player.thrust * 0.6);
   }
+
+  updateEnergyHUD();
 
   // Gravitational pull from the gravity well and nearby planets
   if (applyGravityFrom(gravityWell, player, 0.35) === "absorbed") {
@@ -766,6 +810,9 @@ clearBtn.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyE" && !e.repeat) {
+    triggerGravityPulse();
+  }
   keys.add(e.code);
 });
 
