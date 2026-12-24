@@ -13,6 +13,21 @@ const stars = [];
 const planets = [];
 const asteroids = [];
 
+const keys = new Set();
+
+const player = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  angle: -Math.PI / 2,
+  radius: 12,
+  thrust: 0.18,
+  turnSpeed: 0.065,
+  friction: 0.985,
+  thrusting: false,
+};
+
 const gravityWell = {
   x: 0,
   y: 0,
@@ -28,6 +43,9 @@ function resize() {
   height = canvas.height = window.innerHeight;
   gravityWell.x = width * 0.5;
   gravityWell.y = height * 0.5;
+  if (player.x === 0 && player.y === 0) {
+    resetPlayer();
+  }
   initStars();
   initPlanets();
 }
@@ -345,6 +363,95 @@ function drawLaunchLine() {
   ctx.restore();
 }
 
+function resetPlayer() {
+  player.x = width * 0.28;
+  player.y = height * 0.5;
+  player.vx = 0;
+  player.vy = 0;
+  player.angle = -Math.PI / 2;
+}
+
+function updatePlayer() {
+  const left = keys.has("ArrowLeft") || keys.has("KeyA");
+  const right = keys.has("ArrowRight") || keys.has("KeyD");
+  const up = keys.has("ArrowUp") || keys.has("KeyW");
+  const down = keys.has("ArrowDown") || keys.has("KeyS");
+
+  if (left) player.angle -= player.turnSpeed;
+  if (right) player.angle += player.turnSpeed;
+
+  player.thrusting = up;
+  if (up) {
+    player.vx += Math.cos(player.angle) * player.thrust;
+    player.vy += Math.sin(player.angle) * player.thrust;
+  }
+  if (down) {
+    player.vx -= Math.cos(player.angle) * (player.thrust * 0.6);
+    player.vy -= Math.sin(player.angle) * (player.thrust * 0.6);
+  }
+
+  // Gentle gravitational pull from the gravity well
+  const dx = gravityWell.x - player.x;
+  const dy = gravityWell.y - player.y;
+  const distSq = dx * dx + dy * dy;
+  const dist = Math.sqrt(distSq);
+
+  if (dist < gravityWell.radius + player.radius * 0.5) {
+    resetPlayer();
+    return;
+  }
+
+  const gravPull = (gravityWell.strength * 0.35) / Math.max(distSq, 900);
+  player.vx += (dx / dist) * gravPull;
+  player.vy += (dy / dist) * gravPull;
+
+  // Smooth damping
+  player.vx *= player.friction;
+  player.vy *= player.friction;
+
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Screen wraparound
+  if (player.x < -player.radius) player.x = width + player.radius;
+  if (player.x > width + player.radius) player.x = -player.radius;
+  if (player.y < -player.radius) player.y = height + player.radius;
+  if (player.y > height + player.radius) player.y = -player.radius;
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+
+  // Thruster flame
+  if (player.thrusting) {
+    const flameLen = 12 + Math.random() * 8;
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(-10, -4);
+    ctx.lineTo(-10 - flameLen, 0);
+    ctx.lineTo(-10, 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Ship hull
+  ctx.fillStyle = "#f8fafc";
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(-10, -8);
+  ctx.lineTo(-6, 0);
+  ctx.lineTo(-10, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function animate() {
   time += 1;
   drawBackground();
@@ -353,6 +460,8 @@ function animate() {
   drawPlanets();
   drawGravityWell();
   updateAndDrawAsteroids();
+  updatePlayer();
+  drawPlayer();
   drawLaunchLine();
   requestAnimationFrame(animate);
 }
@@ -391,6 +500,14 @@ gravitySlider.addEventListener("input", (e) => {
 
 clearBtn.addEventListener("click", () => {
   asteroids.length = 0;
+});
+
+window.addEventListener("keydown", (e) => {
+  keys.add(e.code);
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
 });
 
 window.addEventListener("resize", resize);
