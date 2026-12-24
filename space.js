@@ -35,6 +35,7 @@ const levels = [
     name: "Level 1: Gravity Basics",
     objective: "Collect 50 points. Use WASD/Arrows to fly, Space to Boost, E for Pulse.",
     targetScore: 50,
+    levelReward: 50,
     gravityMass: 650,
     asteroidCount: 8,
     planetCount: 2,
@@ -43,6 +44,7 @@ const levels = [
     name: "Level 2: Planetary Attraction",
     objective: "Collect 120 points across overlapping planetary gravity fields!",
     targetScore: 120,
+    levelReward: 100,
     gravityMass: 950,
     asteroidCount: 14,
     planetCount: 4,
@@ -51,6 +53,7 @@ const levels = [
     name: "Level 3: Asteroid Challenge",
     objective: "Collect 200 points while navigating dense, fast-moving asteroid swarms!",
     targetScore: 200,
+    levelReward: 150,
     gravityMass: 1200,
     asteroidCount: 24,
     planetCount: 4,
@@ -60,6 +63,7 @@ const levels = [
     name: "Level 4: Multiple Gravity Wells",
     objective: "Collect 300 points while navigating twin black holes!",
     targetScore: 300,
+    levelReward: 200,
     gravityMass: 1000,
     asteroidCount: 22,
     planetCount: 4,
@@ -69,6 +73,7 @@ const levels = [
     name: "Level 5: Black Hole Escape",
     objective: "Reach the glowing Escape Portal on the right while resisting the supermassive black hole!",
     targetScore: Infinity,
+    levelReward: 500,
     gravityMass: 1750,
     asteroidCount: 28,
     planetCount: 4,
@@ -848,11 +853,44 @@ function handleCollisions() {
         score += 25;
         player.energy = player.maxEnergy;
       }
+  // Player vs Collectibles
+  for (let i = collectibles.length - 1; i >= 0; i--) {
+    const c = collectibles[i];
+    if (circlesCollide(player, c)) {
+      if (c.type === "star") {
+        score += 10;
+      } else if (c.type === "crystal") {
+        score += 5;
+        player.energy = Math.min(player.maxEnergy, player.energy + 30);
+      } else {
+        score += 25;
+        player.energy = player.maxEnergy;
+      }
+      scoreText.textContent = String(score);
+      const activeLevel = levels[currentLevelIndex];
+      if (score >= activeLevel.targetScore) {
+        score += activeLevel.levelReward || 0;
+        scoreText.textContent = String(score);
+        if (currentLevelIndex < levels.length - 1) {
+          loadLevel(currentLevelIndex + 1);
+          return;
+        }
+        levelTitle.textContent = `${activeLevel.name} — Complete!`;
+        levelObjective.textContent = `All levels cleared! (+${activeLevel.levelReward} bonus)`;
+      }
+      collectibles.splice(i, 1);
+      spawnCollectible();
+    }
+  }
+
   // Player vs Escape Portal (Level 5)
   if (levels[currentLevelIndex].isEscapeLevel && !gameWon && circlesCollide(player, escapePortal)) {
     gameWon = true;
+    const reward = levels[currentLevelIndex].levelReward || 500;
+    score += reward;
+    scoreText.textContent = String(score);
     levelTitle.textContent = "Level 5: Black Hole Escape — Escaped!";
-    levelObjective.textContent = "Victory! You escaped the supermassive black hole!";
+    levelObjective.textContent = `Victory! +${reward} escape bonus awarded!`;
   }
 }
 
