@@ -40,6 +40,14 @@ const levels = [
     asteroidCount: 14,
     planetCount: 4,
   },
+  {
+    name: "Level 3: Asteroid Challenge",
+    objective: "Collect 200 points while navigating dense, fast-moving asteroid swarms!",
+    targetScore: 200,
+    gravityMass: 1200,
+    asteroidCount: 24,
+    planetCount: 4,
+  },
 ];
 
 const keys = new Set();
