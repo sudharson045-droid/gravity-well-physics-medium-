@@ -9,6 +9,17 @@ const energyFill = document.getElementById("energyFill");
 const scoreText = document.getElementById("scoreText");
 const levelTitle = document.getElementById("levelTitle");
 const levelObjective = document.getElementById("levelObjective");
+const menuOverlay = document.getElementById("menuOverlay");
+const menuTitle = document.getElementById("menuTitle");
+const menuSubtitle = document.getElementById("menuSubtitle");
+const instructionsBox = document.getElementById("instructionsBox");
+const startBtn = document.getElementById("startBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+const restartBtn = document.getElementById("restartBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const soundBtn = document.getElementById("soundBtn");
+const menuSoundBtn = document.getElementById("menuSoundBtn");
 
 let width = 0;
 let height = 0;
@@ -23,6 +34,63 @@ const collectibles = [];
 let score = 0;
 let currentLevelIndex = 0;
 let gameWon = false;
+let isPaused = true;
+let hasStarted = false;
+let soundEnabled = true;
+let audioCtx = null;
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (type === "collect") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  } else if (type === "pulse") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(70, now + 0.22);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  } else if (type === "hit") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(130, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.15);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  } else if (type === "levelUp") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(554, now + 0.08);
+    osc.frequency.setValueAtTime(659, now + 0.16);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  }
+}
 
 const escapePortal = {
   x: 0,
@@ -823,6 +891,7 @@ function handleCollisions() {
       player.vx += (dx / dist) * 2.5;
       player.vy += (dy / dist) * 2.5;
       asteroids.splice(i, 1);
+      playSound("hit");
     }
   }
 
@@ -867,10 +936,12 @@ function handleCollisions() {
         player.energy = player.maxEnergy;
       }
       scoreText.textContent = String(score);
+      playSound("collect");
       const activeLevel = levels[currentLevelIndex];
       if (score >= activeLevel.targetScore) {
         score += activeLevel.levelReward || 0;
         scoreText.textContent = String(score);
+        playSound("levelUp");
         if (currentLevelIndex < levels.length - 1) {
           loadLevel(currentLevelIndex + 1);
           return;
@@ -889,6 +960,7 @@ function handleCollisions() {
     const reward = levels[currentLevelIndex].levelReward || 500;
     score += reward;
     scoreText.textContent = String(score);
+    playSound("levelUp");
     levelTitle.textContent = "Level 5: Black Hole Escape — Escaped!";
     levelObjective.textContent = `Victory! +${reward} escape bonus awarded!`;
   }
@@ -926,6 +998,7 @@ function triggerGravityPulse() {
   const cost = 25;
   if (player.energy < cost) return;
   player.energy -= cost;
+  playSound("pulse");
 
   const pulseRadius = 150;
   for (const a of asteroids) {
@@ -1034,20 +1107,22 @@ function drawPlayer() {
 }
 
 function animate() {
-  time += 1;
-  drawBackground();
-  drawStars();
-  drawSpacetimeGrid();
-  drawPlanets();
-  drawObstacles();
-  drawCollectibles();
-  drawEscapePortal();
-  drawGravityWell();
-  updateAndDrawAsteroids();
-  updatePlayer();
-  handleCollisions();
-  drawPlayer();
-  drawLaunchLine();
+  if (!isPaused) {
+    time += 1;
+    drawBackground();
+    drawStars();
+    drawSpacetimeGrid();
+    drawPlanets();
+    drawObstacles();
+    drawCollectibles();
+    drawEscapePortal();
+    drawGravityWell();
+    updateAndDrawAsteroids();
+    updatePlayer();
+    handleCollisions();
+    drawPlayer();
+    drawLaunchLine();
+  }
   requestAnimationFrame(animate);
 }
 
@@ -1086,8 +1161,63 @@ clearBtn.addEventListener("click", () => {
   asteroids.length = 0;
 });
 
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const label = `Sound: ${soundEnabled ? "On" : "Off"}`;
+  soundBtn.textContent = label;
+  menuSoundBtn.textContent = label;
+}
+
+function showPauseMenu() {
+  if (!hasStarted) return;
+  isPaused = true;
+  menuTitle.textContent = "Game Paused";
+  menuSubtitle.textContent = levels[currentLevelIndex].name;
+  startBtn.classList.add("hidden");
+  resumeBtn.classList.remove("hidden");
+  restartBtn.classList.remove("hidden");
+  menuOverlay.classList.remove("hidden");
+}
+
+function resumeGame() {
+  isPaused = false;
+  menuOverlay.classList.add("hidden");
+}
+
+function restartGame() {
+  score = 0;
+  gameWon = false;
+  scoreText.textContent = "0";
+  loadLevel(0);
+  isPaused = false;
+  menuOverlay.classList.add("hidden");
+}
+
+startBtn.addEventListener("click", () => {
+  hasStarted = true;
+  isPaused = false;
+  menuOverlay.classList.add("hidden");
+});
+
+resumeBtn.addEventListener("click", resumeGame);
+restartBtn.addEventListener("click", restartGame);
+pauseBtn.addEventListener("click", showPauseMenu);
+soundBtn.addEventListener("click", toggleSound);
+menuSoundBtn.addEventListener("click", toggleSound);
+
+instructionsBtn.addEventListener("click", () => {
+  instructionsBox.classList.toggle("hidden");
+});
+
 window.addEventListener("keydown", (e) => {
-  if (e.code === "KeyE" && !e.repeat) {
+  if (e.code === "KeyP" || e.code === "Escape") {
+    if (hasStarted) {
+      if (isPaused) resumeGame();
+      else showPauseMenu();
+    }
+    return;
+  }
+  if (e.code === "KeyE" && !e.repeat && !isPaused) {
     triggerGravityPulse();
   }
   keys.add(e.code);

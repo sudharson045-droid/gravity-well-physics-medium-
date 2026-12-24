@@ -9,6 +9,29 @@
 <body>
   <canvas id="spaceCanvas"></canvas>
 
+  <div id="menuOverlay" class="menu-overlay">
+    <div class="menu-card">
+      <h2 id="menuTitle">Gravity Well</h2>
+      <p id="menuSubtitle">Navigate planets, asteroids, and black holes.</p>
+      <div id="instructionsBox" class="instructions-box hidden">
+        <ul>
+          <li><strong>WASD / Arrow Keys</strong>: Fly &amp; steer</li>
+          <li><strong>Space</strong>: Hyper-Boost (uses Energy)</li>
+          <li><strong>E</strong>: Gravity Pulse (pushes asteroids, 25 Energy)</li>
+          <li><strong>Click &amp; Drag</strong>: Launch asteroids</li>
+          <li><strong>P / Esc</strong>: Pause / Resume</li>
+        </ul>
+      </div>
+      <div class="menu-buttons">
+        <button id="startBtn" type="button">Start Game</button>
+        <button id="resumeBtn" type="button" class="hidden">Resume</button>
+        <button id="restartBtn" type="button" class="hidden">Restart</button>
+        <button id="instructionsBtn" type="button">Instructions</button>
+        <button id="menuSoundBtn" type="button">Sound: On</button>
+      </div>
+    </div>
+  </div>
+
   <div class="hud">
     <h1 id="levelTitle">Level 1: Gravity Basics</h1>
     <p id="levelObjective">Objective: Collect 50 points. Use <strong>WASD / Arrows</strong> to fly, <strong>Space</strong> to Boost, <strong>E</strong> for Pulse.</p>
@@ -37,6 +60,10 @@
         Show Spacetime Grid
       </label>
       <button id="clearBtn" type="button">Clear Asteroids</button>
+      <div class="hud-row">
+        <button id="pauseBtn" type="button">Pause</button>
+        <button id="soundBtn" type="button">Sound: On</button>
+      </div>
     </div>
   </div>
 
