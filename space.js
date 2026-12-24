@@ -7,6 +7,8 @@ const clearBtn = document.getElementById("clearBtn");
 const energyText = document.getElementById("energyText");
 const energyFill = document.getElementById("energyFill");
 const scoreText = document.getElementById("scoreText");
+const levelTitle = document.getElementById("levelTitle");
+const levelObjective = document.getElementById("levelObjective");
 
 let width = 0;
 let height = 0;
@@ -19,6 +21,14 @@ const obstacles = [];
 const collectibles = [];
 
 let score = 0;
+let levelCompleted = false;
+
+const level1 = {
+  name: "Level 1: Gravity Basics",
+  targetScore: 50,
+  gravityMass: 650,
+  asteroidCount: 8,
+};
 
 const keys = new Set();
 
@@ -278,7 +288,7 @@ function drawObstacles() {
 
 function spawnInitialAsteroids() {
   asteroids.length = 0;
-  const count = 14;
+  const count = level1.asteroidCount;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
     const dist = 140 + Math.random() * 170;
@@ -701,6 +711,11 @@ function handleCollisions() {
         player.energy = player.maxEnergy;
       }
       scoreText.textContent = String(score);
+      if (!levelCompleted && score >= level1.targetScore) {
+        levelCompleted = true;
+        levelTitle.textContent = `${level1.name} — Complete!`;
+        levelObjective.textContent = "You mastered basic gravity and flight controls!";
+      }
       collectibles.splice(i, 1);
       spawnCollectible();
     }
@@ -904,6 +919,9 @@ window.addEventListener("keyup", (e) => {
 });
 
 window.addEventListener("resize", resize);
+
+gravityWell.mass = level1.gravityMass;
+gravitySlider.value = String(level1.gravityMass);
 
 resize();
 spawnInitialAsteroids();
