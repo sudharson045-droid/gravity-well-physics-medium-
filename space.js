@@ -113,6 +113,29 @@ function initPlanets() {
   );
 }
 
+function createAsteroid(x, y, vx, vy, radius, color) {
+  const sides = 7 + Math.floor(Math.random() * 4);
+  const vertices = [];
+  for (let i = 0; i < sides; i++) {
+    const angle = (i / sides) * Math.PI * 2;
+    const r = radius * (0.7 + Math.random() * 0.5);
+    vertices.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+  }
+  return {
+    x,
+    y,
+    vx,
+    vy,
+    radius,
+    mass: radius * 0.8,
+    rot: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.05,
+    vertices,
+    trail: [],
+    color,
+  };
+}
+
 function spawnInitialAsteroids() {
   asteroids.length = 0;
   const count = 14;
@@ -120,17 +143,17 @@ function spawnInitialAsteroids() {
     const angle = (i / count) * Math.PI * 2;
     const dist = 140 + Math.random() * 170;
     const speed = Math.sqrt(gravityWell.mass / dist) * 1.15;
-    const radius = Math.random() * 3 + 2;
-    asteroids.push({
-      x: gravityWell.x + Math.cos(angle) * dist,
-      y: gravityWell.y + Math.sin(angle) * dist,
-      vx: -Math.sin(angle) * speed,
-      vy: Math.cos(angle) * speed,
-      radius,
-      mass: radius * 0.8,
-      trail: [],
-      color: `hsl(${190 + Math.random() * 60}, 85%, 72%)`,
-    });
+    const radius = Math.random() * 3.5 + 2.5;
+    asteroids.push(
+      createAsteroid(
+        gravityWell.x + Math.cos(angle) * dist,
+        gravityWell.y + Math.sin(angle) * dist,
+        -Math.sin(angle) * speed,
+        Math.cos(angle) * speed,
+        radius,
+        `hsl(${190 + Math.random() * 60}, 85%, 72%)`
+      )
+    );
   }
 }
 
@@ -141,17 +164,17 @@ function spawnPlanetaryOrbiters() {
       const angle = (i / orbiterCount) * Math.PI * 2 + Math.random() * 0.5;
       const dist = p.radius + 26 + i * 16;
       const speed = Math.sqrt(p.mass / dist);
-      const radius = 2 + Math.random() * 1.5;
-      asteroids.push({
-        x: p.x + Math.cos(angle) * dist,
-        y: p.y + Math.sin(angle) * dist,
-        vx: -Math.sin(angle) * speed,
-        vy: Math.cos(angle) * speed,
-        radius,
-        mass: radius * 0.8,
-        trail: [],
-        color: p.bands[0] || "#e2e8f0",
-      });
+      const radius = 2.5 + Math.random() * 1.5;
+      asteroids.push(
+        createAsteroid(
+          p.x + Math.cos(angle) * dist,
+          p.y + Math.sin(angle) * dist,
+          -Math.sin(angle) * speed,
+          Math.cos(angle) * speed,
+          radius,
+          p.bands[0] || "#e2e8f0"
+        )
+      );
     }
   }
 }
@@ -403,6 +426,7 @@ function updateAndDrawAsteroids() {
 
     a.x += a.vx;
     a.y += a.vy;
+    a.rot += a.rotSpeed;
 
     a.trail.push({ x: a.x, y: a.y });
     if (a.trail.length > 24) a.trail.shift();
@@ -421,11 +445,19 @@ function updateAndDrawAsteroids() {
       ctx.globalAlpha = 1;
     }
 
-    // Draw asteroid
+    // Draw rocky asteroid polygon
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(a.rot);
     ctx.fillStyle = a.color;
     ctx.beginPath();
-    ctx.arc(a.x, a.y, a.radius, 0, Math.PI * 2);
+    a.vertices.forEach((v, idx) => {
+      if (idx === 0) ctx.moveTo(v.x, v.y);
+      else ctx.lineTo(v.x, v.y);
+    });
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -557,17 +589,10 @@ canvas.addEventListener("mouseup", (e) => {
   if (!dragStart) return;
   const vx = (dragStart.x - e.clientX) * 0.05;
   const vy = (dragStart.y - e.clientY) * 0.05;
-  const radius = Math.random() * 3 + 2.5;
-  asteroids.push({
-    x: dragStart.x,
-    y: dragStart.y,
-    vx,
-    vy,
-    radius,
-    mass: radius * 0.8,
-    trail: [],
-    color: "#38bdf8",
-  });
+  const radius = Math.random() * 3.5 + 3;
+  asteroids.push(
+    createAsteroid(dragStart.x, dragStart.y, vx, vy, radius, "#38bdf8")
+  );
   dragStart = null;
   dragCurrent = null;
 });
