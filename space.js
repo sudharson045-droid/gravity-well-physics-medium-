@@ -461,6 +461,61 @@ function updateAndDrawAsteroids() {
   }
 }
 
+function circlesCollide(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const minDist = (a.radius || 0) + (b.radius || 0);
+  return dx * dx + dy * dy < minDist * minDist;
+}
+
+function handleCollisions() {
+  // Asteroid vs Asteroid collisions
+  for (let i = 0; i < asteroids.length; i++) {
+    for (let j = i + 1; j < asteroids.length; j++) {
+      const a = asteroids[i];
+      const b = asteroids[j];
+      if (!circlesCollide(a, b)) continue;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Separate overlapping asteroids
+      const overlap = a.radius + b.radius - dist;
+      a.x -= nx * overlap * 0.5;
+      a.y -= ny * overlap * 0.5;
+      b.x += nx * overlap * 0.5;
+      b.y += ny * overlap * 0.5;
+
+      // Elastic velocity exchange along collision normal
+      const dvx = a.vx - b.vx;
+      const dvy = a.vy - b.vy;
+      const dot = dvx * nx + dvy * ny;
+      if (dot > 0) {
+        a.vx -= dot * nx;
+        a.vy -= dot * ny;
+        b.vx += dot * nx;
+        b.vy += dot * ny;
+      }
+    }
+  }
+
+  // Player vs Asteroid collisions
+  for (let i = asteroids.length - 1; i >= 0; i--) {
+    const a = asteroids[i];
+    if (circlesCollide(player, a)) {
+      const dx = player.x - a.x;
+      const dy = player.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      player.vx += (dx / dist) * 2.5;
+      player.vy += (dy / dist) * 2.5;
+      asteroids.splice(i, 1);
+    }
+  }
+}
+
 function drawLaunchLine() {
   if (!dragStart || !dragCurrent) return;
   ctx.save();
@@ -569,6 +624,7 @@ function animate() {
   drawGravityWell();
   updateAndDrawAsteroids();
   updatePlayer();
+  handleCollisions();
   drawPlayer();
   drawLaunchLine();
   requestAnimationFrame(animate);
