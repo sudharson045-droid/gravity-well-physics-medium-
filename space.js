@@ -47,6 +47,16 @@ const levels = [
     gravityMass: 1200,
     asteroidCount: 24,
     planetCount: 4,
+    wellCount: 1,
+  },
+  {
+    name: "Level 4: Multiple Gravity Wells",
+    objective: "Collect 300 points while navigating twin black holes!",
+    targetScore: 300,
+    gravityMass: 1000,
+    asteroidCount: 22,
+    planetCount: 4,
+    wellCount: 2,
   },
 ];
 
@@ -70,6 +80,8 @@ const player = {
   maxEnergy: 100,
 };
 
+const gravityWells = [];
+
 const gravityWell = {
   x: 0,
   y: 0,
@@ -81,11 +93,47 @@ const gravityWell = {
 let dragStart = null;
 let dragCurrent = null;
 
+function initGravityWells() {
+  gravityWells.length = 0;
+  const wellCount = levels[currentLevelIndex].wellCount || 1;
+  const mass = Number(gravitySlider.value);
+
+  if (wellCount === 1) {
+    gravityWells.push({
+      x: width * 0.5,
+      y: height * 0.5,
+      radius: 34,
+      fieldRadius: 360,
+      mass,
+    });
+  } else {
+    gravityWells.push(
+      {
+        x: width * 0.36,
+        y: height * 0.45,
+        radius: 30,
+        fieldRadius: 310,
+        mass,
+      },
+      {
+        x: width * 0.64,
+        y: height * 0.55,
+        radius: 30,
+        fieldRadius: 310,
+        mass,
+      }
+    );
+  }
+
+  gravityWell.x = gravityWells[0].x;
+  gravityWell.y = gravityWells[0].y;
+  gravityWell.mass = mass;
+}
+
 function resize() {
   width = canvas.width = window.innerWidth;
   height = canvas.height = window.innerHeight;
-  gravityWell.x = width * 0.5;
-  gravityWell.y = height * 0.5;
+  initGravityWells();
   if (player.x === 0 && player.y === 0) {
     resetPlayer();
   }
@@ -530,17 +578,18 @@ function applyGravityFrom(source, obj, multiplier = 1) {
   return "active";
 }
 function warpPoint(px, py) {
-  const dx = px - gravityWell.x;
-  const dy = py - gravityWell.y;
-  const distSq = dx * dx + dy * dy;
-  const dist = Math.sqrt(distSq);
-  if (dist < 1) return { x: px, y: py };
-
-  const pull = Math.min(38, (gravityWell.mass * 0.045) / (dist * 0.12 + 12));
-  return {
-    x: px - (dx / dist) * pull,
-    y: py - (dy / dist) * pull,
-  };
+  let outX = px;
+  let outY = py;
+  for (const well of gravityWells) {
+    const dx = outX - well.x;
+    const dy = outY - well.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) continue;
+    const pull = Math.min(34, (well.mass * 0.04) / (dist * 0.12 + 12));
+    outX -= (dx / dist) * pull;
+    outY -= (dy / dist) * pull;
+  }
+  return { x: outX, y: outY };
 }
 
 function drawSpacetimeGrid() {
@@ -572,47 +621,56 @@ function drawSpacetimeGrid() {
 }
 
 function drawGravityWell() {
-  const { x, y, radius, fieldRadius } = gravityWell;
+  for (const well of gravityWells) {
+    const { x, y, radius, fieldRadius } = well;
 
-  drawGravityZone(x, y, radius, fieldRadius, "168, 85, 247", 0.006);
+    drawGravityZone(x, y, radius, fieldRadius, "168, 85, 247", 0.006);
 
-  // Outer gravitational lensing / accretion glow
-  const glow = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 3.8);
-  glow.addColorStop(0, "rgba(168, 85, 247, 0.75)");
-  glow.addColorStop(0.35, "rgba(56, 189, 248, 0.35)");
-  glow.addColorStop(1, "transparent");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 3.8, 0, Math.PI * 2);
-  ctx.fill();
+    // Outer gravitational lensing / accretion glow
+    const glow = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 3.8);
+    glow.addColorStop(0, "rgba(168, 85, 247, 0.75)");
+    glow.addColorStop(0.35, "rgba(56, 189, 248, 0.35)");
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 3.8, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Rotating accretion ring
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(time * 0.02);
-  ctx.strokeStyle = "rgba(192, 132, 252, 0.65)";
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([12, 8]);
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+    // Rotating accretion ring
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(time * 0.02);
+    ctx.strokeStyle = "rgba(192, 132, 252, 0.65)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
-  // Event horizon
-  ctx.fillStyle = "#020205";
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
+    // Event horizon
+    ctx.fillStyle = "#020205";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
 }
 
 function updateAndDrawAsteroids() {
   for (let i = asteroids.length - 1; i >= 0; i--) {
     const a = asteroids[i];
-    if (applyGravityFrom(gravityWell, a, 1) === "absorbed") {
+    let absorbed = false;
+    for (const well of gravityWells) {
+      if (applyGravityFrom(well, a, 1) === "absorbed") {
+        absorbed = true;
+        break;
+      }
+    }
+    if (absorbed) {
       asteroids.splice(i, 1);
       continue;
     }
@@ -841,10 +899,12 @@ function updatePlayer() {
 
   updateEnergyHUD();
 
-  // Gravitational pull from the gravity well and nearby planets
-  if (applyGravityFrom(gravityWell, player, 0.35) === "absorbed") {
-    resetPlayer();
-    return;
+  // Gravitational pull from all gravity wells and nearby planets
+  for (const well of gravityWells) {
+    if (applyGravityFrom(well, player, 0.35) === "absorbed") {
+      resetPlayer();
+      return;
+    }
   }
   for (const p of planets) {
     if (applyGravityFrom(p, player, 0.35) === "absorbed") {
@@ -941,7 +1001,11 @@ canvas.addEventListener("mouseup", (e) => {
 });
 
 gravitySlider.addEventListener("input", (e) => {
-  gravityWell.mass = Number(e.target.value);
+  const newMass = Number(e.target.value);
+  gravityWell.mass = newMass;
+  for (const well of gravityWells) {
+    well.mass = newMass;
+  }
 });
 
 clearBtn.addEventListener("click", () => {
@@ -970,6 +1034,7 @@ function loadLevel(index) {
   gravitySlider.value = String(lvl.gravityMass);
 
   resetPlayer();
+  initGravityWells();
   initPlanets();
   initObstacles();
   initCollectibles();
