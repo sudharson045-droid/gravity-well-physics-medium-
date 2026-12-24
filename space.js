@@ -134,6 +134,28 @@ function spawnInitialAsteroids() {
   }
 }
 
+function spawnPlanetaryOrbiters() {
+  for (const p of planets) {
+    const orbiterCount = 3;
+    for (let i = 0; i < orbiterCount; i++) {
+      const angle = (i / orbiterCount) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = p.radius + 26 + i * 16;
+      const speed = Math.sqrt(p.mass / dist);
+      const radius = 2 + Math.random() * 1.5;
+      asteroids.push({
+        x: p.x + Math.cos(angle) * dist,
+        y: p.y + Math.sin(angle) * dist,
+        vx: -Math.sin(angle) * speed,
+        vy: Math.cos(angle) * speed,
+        radius,
+        mass: radius * 0.8,
+        trail: [],
+        color: p.bands[0] || "#e2e8f0",
+      });
+    }
+  }
+}
+
 function drawBackground() {
   const bgGrad = ctx.createRadialGradient(
     width * 0.5,
@@ -570,4 +592,5 @@ window.addEventListener("resize", resize);
 
 resize();
 spawnInitialAsteroids();
+spawnPlanetaryOrbiters();
 animate();
