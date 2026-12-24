@@ -222,17 +222,43 @@ function drawStars() {
   ctx.globalAlpha = 1;
 }
 
+function drawGravityZone(x, y, innerRadius, fieldRadius, colorRgb, pulseSpeed) {
+  // Soft radial gravity zone fill
+  const zoneGrad = ctx.createRadialGradient(x, y, innerRadius, x, y, fieldRadius);
+  zoneGrad.addColorStop(0, `rgba(${colorRgb}, 0.22)`);
+  zoneGrad.addColorStop(0.6, `rgba(${colorRgb}, 0.07)`);
+  zoneGrad.addColorStop(1, "transparent");
+  ctx.fillStyle = zoneGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, fieldRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inward-pulsing concentric gravity wave rings
+  const ringCount = 3;
+  for (let i = 0; i < ringCount; i++) {
+    const progress = ((time * pulseSpeed + i / ringCount) % 1);
+    const r = fieldRadius - progress * (fieldRadius - innerRadius);
+    ctx.strokeStyle = `rgba(${colorRgb}, ${(1 - progress) * 0.28})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Outer gravity field boundary
+  ctx.save();
+  ctx.strokeStyle = `rgba(${colorRgb}, 0.28)`;
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath();
+  ctx.arc(x, y, fieldRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawPlanets() {
   for (const p of planets) {
-    // Subtle planet gravity field ring
-    ctx.save();
-    ctx.strokeStyle = p.atmosphere;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 8]);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.fieldRadius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    drawGravityZone(p.x, p.y, p.radius, p.fieldRadius, "96, 165, 250", 0.004);
 
     // Atmosphere glow
     const atmo = ctx.createRadialGradient(
@@ -361,15 +387,7 @@ function drawSpacetimeGrid() {
 function drawGravityWell() {
   const { x, y, radius, fieldRadius } = gravityWell;
 
-  // Gravity field boundary indicator
-  ctx.save();
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([6, 10]);
-  ctx.beginPath();
-  ctx.arc(x, y, fieldRadius, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  drawGravityZone(x, y, radius, fieldRadius, "168, 85, 247", 0.006);
 
   // Outer gravitational lensing / accretion glow
   const glow = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 3.8);
