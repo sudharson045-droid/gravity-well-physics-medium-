@@ -12,6 +12,7 @@ let time = 0;
 const stars = [];
 const planets = [];
 const asteroids = [];
+const obstacles = [];
 
 const keys = new Set();
 
@@ -50,6 +51,7 @@ function resize() {
   }
   initStars();
   initPlanets();
+  initObstacles();
 }
 
 function initStars() {
@@ -134,6 +136,57 @@ function createAsteroid(x, y, vx, vy, radius, color) {
     trail: [],
     color,
   };
+}
+
+function initObstacles() {
+  obstacles.length = 0;
+  const positions = [
+    { x: width * 0.35, y: height * 0.72, radius: 26 },
+    { x: width * 0.62, y: height * 0.22, radius: 22 },
+    { x: width * 0.14, y: height * 0.62, radius: 30 },
+    { x: width * 0.88, y: height * 0.52, radius: 24 },
+  ];
+
+  for (const pos of positions) {
+    const sides = 9;
+    const vertices = [];
+    for (let i = 0; i < sides; i++) {
+      const angle = (i / sides) * Math.PI * 2;
+      const r = pos.radius * (0.78 + Math.random() * 0.34);
+      vertices.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+    }
+    obstacles.push({
+      x: pos.x,
+      y: pos.y,
+      radius: pos.radius,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.006,
+      vertices,
+    });
+  }
+}
+
+function drawObstacles() {
+  for (const obs of obstacles) {
+    obs.rot += obs.rotSpeed;
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.rotate(obs.rot);
+
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    obs.vertices.forEach((v, idx) => {
+      if (idx === 0) ctx.moveTo(v.x, v.y);
+      else ctx.lineTo(v.x, v.y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }
 
 function spawnInitialAsteroids() {
@@ -532,6 +585,38 @@ function handleCollisions() {
       asteroids.splice(i, 1);
     }
   }
+
+  // Player & Asteroid vs Space Obstacles
+  for (const obs of obstacles) {
+    if (circlesCollide(player, obs)) {
+      const dx = player.x - obs.x;
+      const dy = player.y - obs.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      player.x = obs.x + nx * (obs.radius + player.radius + 1);
+      player.y = obs.y + ny * (obs.radius + player.radius + 1);
+      player.vx = nx * 2.8;
+      player.vy = ny * 2.8;
+    }
+
+    for (const a of asteroids) {
+      if (circlesCollide(a, obs)) {
+        const dx = a.x - obs.x;
+        const dy = a.y - obs.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x = obs.x + nx * (obs.radius + a.radius + 1);
+        a.y = obs.y + ny * (obs.radius + a.radius + 1);
+        const dot = a.vx * nx + a.vy * ny;
+        if (dot < 0) {
+          a.vx -= 2 * dot * nx;
+          a.vy -= 2 * dot * ny;
+        }
+      }
+    }
+  }
 }
 
 function drawLaunchLine() {
@@ -639,6 +724,7 @@ function animate() {
   drawStars();
   drawSpacetimeGrid();
   drawPlanets();
+  drawObstacles();
   drawGravityWell();
   updateAndDrawAsteroids();
   updatePlayer();
