@@ -22,6 +22,13 @@ const collectibles = [];
 
 let score = 0;
 let currentLevelIndex = 0;
+let gameWon = false;
+
+const escapePortal = {
+  x: 0,
+  y: 0,
+  radius: 26,
+};
 
 const levels = [
   {
@@ -57,6 +64,16 @@ const levels = [
     asteroidCount: 22,
     planetCount: 4,
     wellCount: 2,
+  },
+  {
+    name: "Level 5: Black Hole Escape",
+    objective: "Reach the glowing Escape Portal on the right while resisting the supermassive black hole!",
+    targetScore: Infinity,
+    gravityMass: 1750,
+    asteroidCount: 28,
+    planetCount: 4,
+    wellCount: 1,
+    isEscapeLevel: true,
   },
 ];
 
@@ -99,11 +116,12 @@ function initGravityWells() {
   const mass = Number(gravitySlider.value);
 
   if (wellCount === 1) {
+    const isEscape = Boolean(levels[currentLevelIndex].isEscapeLevel);
     gravityWells.push({
       x: width * 0.5,
       y: height * 0.5,
-      radius: 34,
-      fieldRadius: 360,
+      radius: isEscape ? 42 : 34,
+      fieldRadius: isEscape ? 460 : 360,
       mass,
     });
   } else {
@@ -134,6 +152,8 @@ function resize() {
   width = canvas.width = window.innerWidth;
   height = canvas.height = window.innerHeight;
   initGravityWells();
+  escapePortal.x = width * 0.88;
+  escapePortal.y = height * 0.5;
   if (player.x === 0 && player.y === 0) {
     resetPlayer();
   }
@@ -620,6 +640,29 @@ function drawSpacetimeGrid() {
   }
 }
 
+function drawEscapePortal() {
+  if (!levels[currentLevelIndex].isEscapeLevel) return;
+  const { x, y, radius } = escapePortal;
+  const pulse = 1 + Math.sin(time * 0.08) * 0.12;
+
+  ctx.save();
+  const grad = ctx.createRadialGradient(x, y, 4, x, y, radius * 1.8);
+  grad.addColorStop(0, "rgba(52, 211, 153, 0.9)");
+  grad.addColorStop(0.5, "rgba(16, 185, 129, 0.35)");
+  grad.addColorStop(1, "transparent");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#6ee7b7";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawGravityWell() {
   for (const well of gravityWells) {
     const { x, y, radius, fieldRadius } = well;
@@ -805,19 +848,11 @@ function handleCollisions() {
         score += 25;
         player.energy = player.maxEnergy;
       }
-      scoreText.textContent = String(score);
-      const activeLevel = levels[currentLevelIndex];
-      if (score >= activeLevel.targetScore) {
-        if (currentLevelIndex < levels.length - 1) {
-          loadLevel(currentLevelIndex + 1);
-          return;
-        }
-        levelTitle.textContent = `${activeLevel.name} — Complete!`;
-        levelObjective.textContent = "All levels cleared!";
-      }
-      collectibles.splice(i, 1);
-      spawnCollectible();
-    }
+  // Player vs Escape Portal (Level 5)
+  if (levels[currentLevelIndex].isEscapeLevel && !gameWon && circlesCollide(player, escapePortal)) {
+    gameWon = true;
+    levelTitle.textContent = "Level 5: Black Hole Escape — Escaped!";
+    levelObjective.textContent = "Victory! You escaped the supermassive black hole!";
   }
 }
 
@@ -968,6 +1003,7 @@ function animate() {
   drawPlanets();
   drawObstacles();
   drawCollectibles();
+  drawEscapePortal();
   drawGravityWell();
   updateAndDrawAsteroids();
   updatePlayer();
