@@ -1141,6 +1141,9 @@ canvas.addEventListener("mouseup", (e) => {
   if (!dragStart) return;
   const vx = (dragStart.x - e.clientX) * 0.05;
   const vy = (dragStart.y - e.clientY) * 0.05;
+  if (asteroids.length > 60) {
+    asteroids.shift();
+  }
   const radius = Math.random() * 3.5 + 3;
   asteroids.push(
     createAsteroid(dragStart.x, dragStart.y, vx, vy, radius, "#38bdf8")
@@ -1246,6 +1249,10 @@ function loadLevel(index) {
   spawnPlanetaryOrbiters();
 }
 
+width = canvas.width = window.innerWidth;
+height = canvas.height = window.innerHeight;
 loadLevel(0);
-resize();
+initStars();
+escapePortal.x = width * 0.88;
+escapePortal.y = height * 0.5;
 animate();
