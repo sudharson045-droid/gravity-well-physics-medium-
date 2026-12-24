@@ -32,6 +32,7 @@ const gravityWell = {
   x: 0,
   y: 0,
   radius: 34,
+  fieldRadius: 360,
   strength: Number(gravitySlider.value),
 };
 
@@ -227,6 +228,25 @@ function drawPlanets() {
   }
 }
 
+function applyGravity(obj, multiplier = 1) {
+  const dx = gravityWell.x - obj.x;
+  const dy = gravityWell.y - obj.y;
+  const distSq = dx * dx + dy * dy;
+  const dist = Math.sqrt(distSq);
+
+  if (dist < gravityWell.radius + (obj.radius || 0) * 0.5) {
+    return "absorbed";
+  }
+
+  if (dist <= gravityWell.fieldRadius) {
+    const falloff = 1 - dist / gravityWell.fieldRadius;
+    const force = ((gravityWell.strength * multiplier) / Math.max(distSq, 600)) * (0.4 + 0.6 * falloff);
+    obj.vx += (dx / dist) * force;
+    obj.vy += (dy / dist) * force;
+  }
+
+  return "active";
+}
 function warpPoint(px, py) {
   const dx = px - gravityWell.x;
   const dy = py - gravityWell.y;
@@ -270,7 +290,17 @@ function drawSpacetimeGrid() {
 }
 
 function drawGravityWell() {
-  const { x, y, radius } = gravityWell;
+  const { x, y, radius, fieldRadius } = gravityWell;
+
+  // Gravity field boundary indicator
+  ctx.save();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 10]);
+  ctx.beginPath();
+  ctx.arc(x, y, fieldRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   // Outer gravitational lensing / accretion glow
   const glow = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 3.8);
@@ -308,19 +338,10 @@ function drawGravityWell() {
 function updateAndDrawAsteroids() {
   for (let i = asteroids.length - 1; i >= 0; i--) {
     const a = asteroids[i];
-    const dx = gravityWell.x - a.x;
-    const dy = gravityWell.y - a.y;
-    const distSq = dx * dx + dy * dy;
-    const dist = Math.sqrt(distSq);
-
-    if (dist < gravityWell.radius) {
+    if (applyGravity(a, 1) === "absorbed") {
       asteroids.splice(i, 1);
       continue;
     }
-
-    const force = gravityWell.strength / Math.max(distSq, 400);
-    a.vx += (dx / dist) * force;
-    a.vy += (dy / dist) * force;
 
     a.x += a.vx;
     a.y += a.vy;
@@ -391,19 +412,10 @@ function updatePlayer() {
   }
 
   // Gentle gravitational pull from the gravity well
-  const dx = gravityWell.x - player.x;
-  const dy = gravityWell.y - player.y;
-  const distSq = dx * dx + dy * dy;
-  const dist = Math.sqrt(distSq);
-
-  if (dist < gravityWell.radius + player.radius * 0.5) {
+  if (applyGravity(player, 0.35) === "absorbed") {
     resetPlayer();
     return;
   }
-
-  const gravPull = (gravityWell.strength * 0.35) / Math.max(distSq, 900);
-  player.vx += (dx / dist) * gravPull;
-  player.vy += (dy / dist) * gravPull;
 
   // Smooth damping
   player.vx *= player.friction;
