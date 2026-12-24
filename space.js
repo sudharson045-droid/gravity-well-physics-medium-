@@ -6,6 +6,7 @@ const gridToggle = document.getElementById("gridToggle");
 const clearBtn = document.getElementById("clearBtn");
 const energyText = document.getElementById("energyText");
 const energyFill = document.getElementById("energyFill");
+const scoreText = document.getElementById("scoreText");
 
 let width = 0;
 let height = 0;
@@ -15,6 +16,9 @@ const stars = [];
 const planets = [];
 const asteroids = [];
 const obstacles = [];
+const collectibles = [];
+
+let score = 0;
 
 const keys = new Set();
 
@@ -58,6 +62,7 @@ function resize() {
   initStars();
   initPlanets();
   initObstacles();
+  initCollectibles();
 }
 
 function initStars() {
@@ -142,6 +147,82 @@ function createAsteroid(x, y, vx, vy, radius, color) {
     trail: [],
     color,
   };
+}
+
+function spawnCollectible(forcedType) {
+  const types = ["star", "star", "crystal", "crystal", "bonus"];
+  const type = forcedType || types[Math.floor(Math.random() * types.length)];
+  const margin = 60;
+  let x = margin + Math.random() * (width - margin * 2);
+  let y = margin + Math.random() * (height - margin * 2);
+
+  // Keep away from the central gravity well
+  const dx = x - gravityWell.x;
+  const dy = y - gravityWell.y;
+  if (Math.hypot(dx, dy) < gravityWell.radius + 70) {
+    x = gravityWell.x + (dx >= 0 ? 110 : -110);
+    y = gravityWell.y + (dy >= 0 ? 110 : -110);
+  }
+
+  collectibles.push({
+    x,
+    y,
+    type,
+    radius: type === "bonus" ? 11 : 9,
+    phase: Math.random() * Math.PI * 2,
+  });
+}
+
+function initCollectibles() {
+  collectibles.length = 0;
+  for (let i = 0; i < 8; i++) {
+    spawnCollectible();
+  }
+}
+
+function drawCollectibles() {
+  for (const c of collectibles) {
+    const bob = Math.sin(time * 0.05 + c.phase) * 3;
+    ctx.save();
+    ctx.translate(c.x, c.y + bob);
+
+    if (c.type === "star") {
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? c.radius : c.radius * 0.45;
+        const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (c.type === "crystal") {
+      ctx.fillStyle = "#22d3ee";
+      ctx.strokeStyle = "#cffafe";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -c.radius);
+      ctx.lineTo(c.radius * 0.7, 0);
+      ctx.lineTo(0, c.radius);
+      ctx.lineTo(-c.radius * 0.7, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#e879f9";
+      ctx.beginPath();
+      ctx.arc(0, 0, c.radius * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(232, 121, 249, 0.6)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, c.radius * 1.15, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
 }
 
 function initObstacles() {
@@ -606,21 +687,22 @@ function handleCollisions() {
       player.vy = ny * 2.8;
     }
 
-    for (const a of asteroids) {
-      if (circlesCollide(a, obs)) {
-        const dx = a.x - obs.x;
-        const dy = a.y - obs.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        a.x = obs.x + nx * (obs.radius + a.radius + 1);
-        a.y = obs.y + ny * (obs.radius + a.radius + 1);
-        const dot = a.vx * nx + a.vy * ny;
-        if (dot < 0) {
-          a.vx -= 2 * dot * nx;
-          a.vy -= 2 * dot * ny;
-        }
+  // Player vs Collectibles
+  for (let i = collectibles.length - 1; i >= 0; i--) {
+    const c = collectibles[i];
+    if (circlesCollide(player, c)) {
+      if (c.type === "star") {
+        score += 10;
+      } else if (c.type === "crystal") {
+        score += 5;
+        player.energy = Math.min(player.maxEnergy, player.energy + 30);
+      } else {
+        score += 25;
+        player.energy = player.maxEnergy;
       }
+      scoreText.textContent = String(score);
+      collectibles.splice(i, 1);
+      spawnCollectible();
     }
   }
 }
@@ -769,6 +851,7 @@ function animate() {
   drawSpacetimeGrid();
   drawPlanets();
   drawObstacles();
+  drawCollectibles();
   drawGravityWell();
   updateAndDrawAsteroids();
   updatePlayer();
