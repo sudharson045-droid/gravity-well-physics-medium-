@@ -22,6 +22,7 @@ const player = {
   vy: 0,
   angle: -Math.PI / 2,
   radius: 12,
+  mass: 2.5,
   thrust: 0.18,
   turnSpeed: 0.065,
   friction: 0.985,
@@ -33,7 +34,7 @@ const gravityWell = {
   y: 0,
   radius: 34,
   fieldRadius: 360,
-  strength: Number(gravitySlider.value),
+  mass: Number(gravitySlider.value),
 };
 
 let dragStart = null;
@@ -112,13 +113,15 @@ function spawnInitialAsteroids() {
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
     const dist = 140 + Math.random() * 170;
-    const speed = Math.sqrt(gravityWell.strength / dist) * 1.15;
+    const speed = Math.sqrt(gravityWell.mass / dist) * 1.15;
+    const radius = Math.random() * 3 + 2;
     asteroids.push({
       x: gravityWell.x + Math.cos(angle) * dist,
       y: gravityWell.y + Math.sin(angle) * dist,
       vx: -Math.sin(angle) * speed,
       vy: Math.cos(angle) * speed,
-      radius: Math.random() * 3 + 2,
+      radius,
+      mass: radius * 0.8,
       trail: [],
       color: `hsl(${190 + Math.random() * 60}, 85%, 72%)`,
     });
@@ -239,10 +242,15 @@ function applyGravity(obj, multiplier = 1) {
   }
 
   if (dist <= gravityWell.fieldRadius) {
+    const objMass = obj.mass || 1;
     const falloff = 1 - dist / gravityWell.fieldRadius;
-    const force = ((gravityWell.strength * multiplier) / Math.max(distSq, 600)) * (0.4 + 0.6 * falloff);
-    obj.vx += (dx / dist) * force;
-    obj.vy += (dy / dist) * force;
+    const gravitationalForce =
+      ((gravityWell.mass * objMass * multiplier) / Math.max(distSq, 600)) *
+      (0.4 + 0.6 * falloff);
+    const accel = gravitationalForce / objMass;
+
+    obj.vx += (dx / dist) * accel;
+    obj.vy += (dy / dist) * accel;
   }
 
   return "active";
@@ -254,7 +262,7 @@ function warpPoint(px, py) {
   const dist = Math.sqrt(distSq);
   if (dist < 1) return { x: px, y: py };
 
-  const pull = Math.min(38, (gravityWell.strength * 0.045) / (dist * 0.12 + 12));
+  const pull = Math.min(38, (gravityWell.mass * 0.045) / (dist * 0.12 + 12));
   return {
     x: px - (dx / dist) * pull,
     y: py - (dy / dist) * pull,
@@ -493,12 +501,14 @@ canvas.addEventListener("mouseup", (e) => {
   if (!dragStart) return;
   const vx = (dragStart.x - e.clientX) * 0.05;
   const vy = (dragStart.y - e.clientY) * 0.05;
+  const radius = Math.random() * 3 + 2.5;
   asteroids.push({
     x: dragStart.x,
     y: dragStart.y,
     vx,
     vy,
-    radius: Math.random() * 3 + 2.5,
+    radius,
+    mass: radius * 0.8,
     trail: [],
     color: "#38bdf8",
   });
@@ -507,7 +517,7 @@ canvas.addEventListener("mouseup", (e) => {
 });
 
 gravitySlider.addEventListener("input", (e) => {
-  gravityWell.strength = Number(e.target.value);
+  gravityWell.mass = Number(e.target.value);
 });
 
 clearBtn.addEventListener("click", () => {
