@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Space Environment — Gravity Well</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="spaceCanvas"></canvas>
+
+  <div class="hud">
+    <h1>2D Space Environment</h1>
+    <p>Click &amp; drag anywhere to launch an asteroid into orbit.</p>
+    <div class="controls">
+      <label>
+        Gravity Strength
+        <input id="gravitySlider" type="range" min="100" max="2000" value="800" />
+      </label>
+      <label class="toggle">
+        <input id="gridToggle" type="checkbox" checked />
+        Show Spacetime Grid
+      </label>
+      <button id="clearBtn" type="button">Clear Asteroids</button>
+    </div>
+  </div>
+
+  <script src="space.js"></script>
+</body>
+</html>

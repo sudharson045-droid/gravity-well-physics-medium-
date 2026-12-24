@@ -1,0 +1,400 @@
+const canvas = document.getElementById("spaceCanvas");
+const ctx = canvas.getContext("2d");
+
+const gravitySlider = document.getElementById("gravitySlider");
+const gridToggle = document.getElementById("gridToggle");
+const clearBtn = document.getElementById("clearBtn");
+
+let width = 0;
+let height = 0;
+let time = 0;
+
+const stars = [];
+const planets = [];
+const asteroids = [];
+
+const gravityWell = {
+  x: 0,
+  y: 0,
+  radius: 34,
+  strength: Number(gravitySlider.value),
+};
+
+let dragStart = null;
+let dragCurrent = null;
+
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+  gravityWell.x = width * 0.5;
+  gravityWell.y = height * 0.5;
+  initStars();
+  initPlanets();
+}
+
+function initStars() {
+  stars.length = 0;
+  const count = Math.floor((width * height) / 4200);
+  const colors = ["#ffffff", "#e0f2fe", "#fef3c7", "#ddd6fe", "#bae6fd"];
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: Math.random() * 1.6 + 0.3,
+      alpha: Math.random() * 0.7 + 0.25,
+      twinkleSpeed: Math.random() * 0.03 + 0.01,
+      phase: Math.random() * Math.PI * 2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    });
+  }
+}
+
+function initPlanets() {
+  planets.length = 0;
+  planets.push(
+    {
+      x: width * 0.18,
+      y: height * 0.26,
+      radius: 46,
+      baseColor: "#3b82f6",
+      shadeColor: "#1e3a8a",
+      atmosphere: "rgba(96, 165, 250, 0.28)",
+      hasRing: false,
+      bands: ["#60a5fa", "#2563eb", "#1d4ed8"],
+    },
+    {
+      x: width * 0.82,
+      y: height * 0.24,
+      radius: 62,
+      baseColor: "#f59e0b",
+      shadeColor: "#78350f",
+      atmosphere: "rgba(251, 191, 36, 0.22)",
+      hasRing: true,
+      ringColor: "rgba(253, 230, 138, 0.45)",
+      ringTilt: -0.35,
+      bands: ["#fbbf24", "#d97706", "#b45309"],
+    },
+    {
+      x: width * 0.78,
+      y: height * 0.78,
+      radius: 30,
+      baseColor: "#ec4899",
+      shadeColor: "#831843",
+      atmosphere: "rgba(244, 114, 182, 0.25)",
+      hasRing: false,
+      bands: ["#f472b6", "#db2777"],
+    }
+  );
+}
+
+function spawnInitialAsteroids() {
+  asteroids.length = 0;
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const dist = 140 + Math.random() * 170;
+    const speed = Math.sqrt(gravityWell.strength / dist) * 1.15;
+    asteroids.push({
+      x: gravityWell.x + Math.cos(angle) * dist,
+      y: gravityWell.y + Math.sin(angle) * dist,
+      vx: -Math.sin(angle) * speed,
+      vy: Math.cos(angle) * speed,
+      radius: Math.random() * 3 + 2,
+      trail: [],
+      color: `hsl(${190 + Math.random() * 60}, 85%, 72%)`,
+    });
+  }
+}
+
+function drawBackground() {
+  const bgGrad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    40,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.75
+  );
+  bgGrad.addColorStop(0, "#0b1124");
+  bgGrad.addColorStop(0.5, "#060916");
+  bgGrad.addColorStop(1, "#020308");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle nebula clouds
+  const nebulae = [
+    { x: width * 0.25, y: height * 0.3, r: 280, color: "rgba(56, 189, 248, 0.06)" },
+    { x: width * 0.75, y: height * 0.68, r: 320, color: "rgba(168, 85, 247, 0.06)" },
+  ];
+  for (const n of nebulae) {
+    const g = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
+    g.addColorStop(0, n.color);
+    g.addColorStop(1, "transparent");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawStars() {
+  for (const s of stars) {
+    const twinkle = Math.sin(time * s.twinkleSpeed + s.phase) * 0.3 + 0.7;
+    ctx.globalAlpha = s.alpha * twinkle;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlanets() {
+  for (const p of planets) {
+    // Atmosphere glow
+    const atmo = ctx.createRadialGradient(
+      p.x,
+      p.y,
+      p.radius * 0.85,
+      p.x,
+      p.y,
+      p.radius * 1.45
+    );
+    atmo.addColorStop(0, p.atmosphere);
+    atmo.addColorStop(1, "transparent");
+    ctx.fillStyle = atmo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planet body
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    const bodyGrad = ctx.createLinearGradient(
+      p.x - p.radius,
+      p.y - p.radius,
+      p.x + p.radius,
+      p.y + p.radius
+    );
+    bodyGrad.addColorStop(0, p.baseColor);
+    bodyGrad.addColorStop(1, p.shadeColor);
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(p.x - p.radius, p.y - p.radius, p.radius * 2, p.radius * 2);
+
+    // Surface bands
+    ctx.globalAlpha = 0.25;
+    p.bands.forEach((bandColor, idx) => {
+      ctx.fillStyle = bandColor;
+      const bandY = p.y - p.radius * 0.6 + idx * (p.radius * 0.45);
+      ctx.fillRect(p.x - p.radius, bandY, p.radius * 2, p.radius * 0.22);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Planetary ring
+    if (p.hasRing) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.ringTilt);
+      ctx.strokeStyle = p.ringColor;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.radius * 1.85, p.radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function warpPoint(px, py) {
+  const dx = px - gravityWell.x;
+  const dy = py - gravityWell.y;
+  const distSq = dx * dx + dy * dy;
+  const dist = Math.sqrt(distSq);
+  if (dist < 1) return { x: px, y: py };
+
+  const pull = Math.min(38, (gravityWell.strength * 0.045) / (dist * 0.12 + 12));
+  return {
+    x: px - (dx / dist) * pull,
+    y: py - (dy / dist) * pull,
+  };
+}
+
+function drawSpacetimeGrid() {
+  if (!gridToggle.checked) return;
+
+  const spacing = 44;
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+  ctx.lineWidth = 1;
+
+  for (let x = 0; x <= width; x += spacing) {
+    ctx.beginPath();
+    for (let y = 0; y <= height; y += 16) {
+      const p = warpPoint(x, y);
+      if (y === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+
+  for (let y = 0; y <= height; y += spacing) {
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 16) {
+      const p = warpPoint(x, y);
+      if (x === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawGravityWell() {
+  const { x, y, radius } = gravityWell;
+
+  // Outer gravitational lensing / accretion glow
+  const glow = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 3.8);
+  glow.addColorStop(0, "rgba(168, 85, 247, 0.75)");
+  glow.addColorStop(0.35, "rgba(56, 189, 248, 0.35)");
+  glow.addColorStop(1, "transparent");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 3.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating accretion ring
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(time * 0.02);
+  ctx.strokeStyle = "rgba(192, 132, 252, 0.65)";
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([12, 8]);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Event horizon
+  ctx.fillStyle = "#020205";
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function updateAndDrawAsteroids() {
+  for (let i = asteroids.length - 1; i >= 0; i--) {
+    const a = asteroids[i];
+    const dx = gravityWell.x - a.x;
+    const dy = gravityWell.y - a.y;
+    const distSq = dx * dx + dy * dy;
+    const dist = Math.sqrt(distSq);
+
+    if (dist < gravityWell.radius) {
+      asteroids.splice(i, 1);
+      continue;
+    }
+
+    const force = gravityWell.strength / Math.max(distSq, 400);
+    a.vx += (dx / dist) * force;
+    a.vy += (dy / dist) * force;
+
+    a.x += a.vx;
+    a.y += a.vy;
+
+    a.trail.push({ x: a.x, y: a.y });
+    if (a.trail.length > 24) a.trail.shift();
+
+    // Draw trail
+    if (a.trail.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(a.trail[0].x, a.trail[0].y);
+      for (let t = 1; t < a.trail.length; t++) {
+        ctx.lineTo(a.trail[t].x, a.trail[t].y);
+      }
+      ctx.strokeStyle = a.color;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Draw asteroid
+    ctx.fillStyle = a.color;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, a.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLaunchLine() {
+  if (!dragStart || !dragCurrent) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.8)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(dragStart.x, dragStart.y);
+  ctx.lineTo(dragCurrent.x, dragCurrent.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function animate() {
+  time += 1;
+  drawBackground();
+  drawStars();
+  drawSpacetimeGrid();
+  drawPlanets();
+  drawGravityWell();
+  updateAndDrawAsteroids();
+  drawLaunchLine();
+  requestAnimationFrame(animate);
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  dragStart = { x: e.clientX, y: e.clientY };
+  dragCurrent = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (dragStart) {
+    dragCurrent = { x: e.clientX, y: e.clientY };
+  }
+});
+
+canvas.addEventListener("mouseup", (e) => {
+  if (!dragStart) return;
+  const vx = (dragStart.x - e.clientX) * 0.05;
+  const vy = (dragStart.y - e.clientY) * 0.05;
+  asteroids.push({
+    x: dragStart.x,
+    y: dragStart.y,
+    vx,
+    vy,
+    radius: Math.random() * 3 + 2.5,
+    trail: [],
+    color: "#38bdf8",
+  });
+  dragStart = null;
+  dragCurrent = null;
+});
+
+gravitySlider.addEventListener("input", (e) => {
+  gravityWell.strength = Number(e.target.value);
+});
+
+clearBtn.addEventListener("click", () => {
+  asteroids.length = 0;
+});
+
+window.addEventListener("resize", resize);
+
+resize();
+spawnInitialAsteroids();
+animate();
