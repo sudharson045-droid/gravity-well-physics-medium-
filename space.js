@@ -21,14 +21,26 @@ const obstacles = [];
 const collectibles = [];
 
 let score = 0;
-let levelCompleted = false;
+let currentLevelIndex = 0;
 
-const level1 = {
-  name: "Level 1: Gravity Basics",
-  targetScore: 50,
-  gravityMass: 650,
-  asteroidCount: 8,
-};
+const levels = [
+  {
+    name: "Level 1: Gravity Basics",
+    objective: "Collect 50 points. Use WASD/Arrows to fly, Space to Boost, E for Pulse.",
+    targetScore: 50,
+    gravityMass: 650,
+    asteroidCount: 8,
+    planetCount: 2,
+  },
+  {
+    name: "Level 2: Planetary Attraction",
+    objective: "Collect 120 points across overlapping planetary gravity fields!",
+    targetScore: 120,
+    gravityMass: 950,
+    asteroidCount: 14,
+    planetCount: 4,
+  },
+];
 
 const keys = new Set();
 
@@ -94,7 +106,7 @@ function initStars() {
 
 function initPlanets() {
   planets.length = 0;
-  planets.push(
+  const allPlanets = [
     {
       x: width * 0.18,
       y: height * 0.26,
@@ -132,8 +144,25 @@ function initPlanets() {
       atmosphere: "rgba(244, 114, 182, 0.25)",
       hasRing: false,
       bands: ["#f472b6", "#db2777"],
-    }
-  );
+    },
+    {
+      x: width * 0.26,
+      y: height * 0.76,
+      radius: 52,
+      mass: 340,
+      fieldRadius: 195,
+      baseColor: "#10b981",
+      shadeColor: "#064e3b",
+      atmosphere: "rgba(52, 211, 153, 0.26)",
+      hasRing: false,
+      bands: ["#34d399", "#059669", "#047857"],
+    },
+  ];
+
+  const count = levels[currentLevelIndex].planetCount;
+  for (let i = 0; i < Math.min(count, allPlanets.length); i++) {
+    planets.push(allPlanets[i]);
+  }
 }
 
 function createAsteroid(x, y, vx, vy, radius, color) {
@@ -288,7 +317,7 @@ function drawObstacles() {
 
 function spawnInitialAsteroids() {
   asteroids.length = 0;
-  const count = level1.asteroidCount;
+  const count = levels[currentLevelIndex].asteroidCount;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
     const dist = 140 + Math.random() * 170;
@@ -711,10 +740,14 @@ function handleCollisions() {
         player.energy = player.maxEnergy;
       }
       scoreText.textContent = String(score);
-      if (!levelCompleted && score >= level1.targetScore) {
-        levelCompleted = true;
-        levelTitle.textContent = `${level1.name} — Complete!`;
-        levelObjective.textContent = "You mastered basic gravity and flight controls!";
+      const activeLevel = levels[currentLevelIndex];
+      if (score >= activeLevel.targetScore) {
+        if (currentLevelIndex < levels.length - 1) {
+          loadLevel(currentLevelIndex + 1);
+          return;
+        }
+        levelTitle.textContent = `${activeLevel.name} — Complete!`;
+        levelObjective.textContent = "All levels cleared!";
       }
       collectibles.splice(i, 1);
       spawnCollectible();
@@ -920,10 +953,22 @@ window.addEventListener("keyup", (e) => {
 
 window.addEventListener("resize", resize);
 
-gravityWell.mass = level1.gravityMass;
-gravitySlider.value = String(level1.gravityMass);
+function loadLevel(index) {
+  currentLevelIndex = index;
+  const lvl = levels[currentLevelIndex];
+  levelTitle.textContent = lvl.name;
+  levelObjective.textContent = lvl.objective;
+  gravityWell.mass = lvl.gravityMass;
+  gravitySlider.value = String(lvl.gravityMass);
 
+  resetPlayer();
+  initPlanets();
+  initObstacles();
+  initCollectibles();
+  spawnInitialAsteroids();
+  spawnPlanetaryOrbiters();
+}
+
+loadLevel(0);
 resize();
-spawnInitialAsteroids();
-spawnPlanetaryOrbiters();
 animate();
