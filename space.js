@@ -76,6 +76,8 @@ function initPlanets() {
       x: width * 0.18,
       y: height * 0.26,
       radius: 46,
+      mass: 260,
+      fieldRadius: 170,
       baseColor: "#3b82f6",
       shadeColor: "#1e3a8a",
       atmosphere: "rgba(96, 165, 250, 0.28)",
@@ -86,6 +88,8 @@ function initPlanets() {
       x: width * 0.82,
       y: height * 0.24,
       radius: 62,
+      mass: 420,
+      fieldRadius: 220,
       baseColor: "#f59e0b",
       shadeColor: "#78350f",
       atmosphere: "rgba(251, 191, 36, 0.22)",
@@ -98,6 +102,8 @@ function initPlanets() {
       x: width * 0.78,
       y: height * 0.78,
       radius: 30,
+      mass: 140,
+      fieldRadius: 120,
       baseColor: "#ec4899",
       shadeColor: "#831843",
       atmosphere: "rgba(244, 114, 182, 0.25)",
@@ -173,6 +179,16 @@ function drawStars() {
 
 function drawPlanets() {
   for (const p of planets) {
+    // Subtle planet gravity field ring
+    ctx.save();
+    ctx.strokeStyle = p.atmosphere;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.fieldRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     // Atmosphere glow
     const atmo = ctx.createRadialGradient(
       p.x,
@@ -231,21 +247,21 @@ function drawPlanets() {
   }
 }
 
-function applyGravity(obj, multiplier = 1) {
-  const dx = gravityWell.x - obj.x;
-  const dy = gravityWell.y - obj.y;
+function applyGravityFrom(source, obj, multiplier = 1) {
+  const dx = source.x - obj.x;
+  const dy = source.y - obj.y;
   const distSq = dx * dx + dy * dy;
   const dist = Math.sqrt(distSq);
 
-  if (dist < gravityWell.radius + (obj.radius || 0) * 0.5) {
+  if (dist < source.radius + (obj.radius || 0) * 0.5) {
     return "absorbed";
   }
 
-  if (dist <= gravityWell.fieldRadius) {
+  if (dist <= source.fieldRadius) {
     const objMass = obj.mass || 1;
-    const falloff = 1 - dist / gravityWell.fieldRadius;
+    const falloff = 1 - dist / source.fieldRadius;
     const gravitationalForce =
-      ((gravityWell.mass * objMass * multiplier) / Math.max(distSq, 600)) *
+      ((source.mass * objMass * multiplier) / Math.max(distSq, 600)) *
       (0.4 + 0.6 * falloff);
     const accel = gravitationalForce / objMass;
 
@@ -346,7 +362,19 @@ function drawGravityWell() {
 function updateAndDrawAsteroids() {
   for (let i = asteroids.length - 1; i >= 0; i--) {
     const a = asteroids[i];
-    if (applyGravity(a, 1) === "absorbed") {
+    if (applyGravityFrom(gravityWell, a, 1) === "absorbed") {
+      asteroids.splice(i, 1);
+      continue;
+    }
+
+    let hitPlanet = false;
+    for (const p of planets) {
+      if (applyGravityFrom(p, a, 1) === "absorbed") {
+        hitPlanet = true;
+        break;
+      }
+    }
+    if (hitPlanet) {
       asteroids.splice(i, 1);
       continue;
     }
@@ -419,10 +447,16 @@ function updatePlayer() {
     player.vy -= Math.sin(player.angle) * (player.thrust * 0.6);
   }
 
-  // Gentle gravitational pull from the gravity well
-  if (applyGravity(player, 0.35) === "absorbed") {
+  // Gravitational pull from the gravity well and nearby planets
+  if (applyGravityFrom(gravityWell, player, 0.35) === "absorbed") {
     resetPlayer();
     return;
+  }
+  for (const p of planets) {
+    if (applyGravityFrom(p, player, 0.35) === "absorbed") {
+      resetPlayer();
+      return;
+    }
   }
 
   // Smooth damping
